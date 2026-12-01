@@ -140,21 +140,26 @@ class SaleReportDeliverd(models.Model):
             t.name as template_name,
             t.uom_id as product_uom,
             cur.decimal_places,
-            (CASE
+            -- Quantity in the product UoM: valuation layers already are,
+            -- stock moves are in their own UoM and sale lines in theirs
+            CASE
                 WHEN t.type IN ('product', 'consu')
-                THEN ABS(COALESCE(-svl.quantity, sm.quantity, 0.0))
-                ELSE sol.product_uom_qty END
-            ) / u.factor * u2.factor as unsigned_product_uom_qty,
+                THEN ABS(COALESCE(
+                    -svl.quantity, sm.quantity / smu.factor * u2.factor, 0.0
+                ))
+                ELSE sol.product_uom_qty / u.factor * u2.factor
+            END as unsigned_product_uom_qty,
             CASE
               WHEN dest_location.usage IS NULL
                 THEN 1
               {self._sub_select_signed_qty()}
               ELSE 0
             END AS signed_qty,
+            -- The sale line price is expressed in the sale line UoM
             ROUND(
                 ABS(COALESCE(
-                    -svl.quantity * sol.price_reduce_taxexcl,
-                    sm.quantity * sol.price_reduce_taxexcl,
+                    -svl.quantity / u2.factor * u.factor * sol.price_reduce_taxexcl,
+                    sm.quantity / smu.factor * u.factor * sol.price_reduce_taxexcl,
                     sol.price_subtotal
                 )) /
                 CASE COALESCE(s.currency_rate, 0) WHEN 0
@@ -180,11 +185,12 @@ class SaleReportDeliverd(models.Model):
             partner.country_id as country_id,
             partner.industry_id as industry_id,
             partner.commercial_partner_id as commercial_partner_id,
-            p.weight * sm.quantity / u.factor * u2.factor as weight,
-            p.volume * sm.quantity / u.factor * u2.factor as volume,
+            p.weight * sm.quantity / smu.factor * u2.factor as weight,
+            p.volume * sm.quantity / smu.factor * u2.factor as volume,
             s.id as order_id,
             sp.id as picking_id,
-            sol.purchase_price AS unsigned_purchase_price,
+            -- Cost per product UoM, as unsigned_product_uom_qty
+            sol.purchase_price * u.factor / u2.factor AS unsigned_purchase_price,
             ROUND(svl.value, cur.decimal_places) AS amount_cost
         """
         return sub_select_str
@@ -199,6 +205,7 @@ class SaleReportDeliverd(models.Model):
         left join product_template t on (p.product_tmpl_id=t.id)
         left join uom_uom u on (u.id=sol.product_uom)
         left join uom_uom u2 on (u2.id=t.uom_id)
+        left join uom_uom smu on (smu.id=sm.product_uom)
         left join product_pricelist pp on (s.pricelist_id = pp.id)
         LEFT JOIN
             stock_location dest_location ON sm.location_dest_id = dest_location.id

@@ -1,4 +1,5 @@
 # Copyright 2022 Tecnativa - Víctor Martínez
+# Copyright 2026 Tecnativa - Sergio Teruel
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
 from odoo.tests import Form, common, new_test_user
@@ -61,12 +62,14 @@ class TestSaleReportDeliveredBase(common.TransactionCase):
         return quant_form.save()
 
     @classmethod
-    def _create_order(cls, product, qty=1, price=None, confirm=False):
+    def _create_order(cls, product, qty=1, price=None, confirm=False, uom=None):
         """Create a draft sale order (does NOT confirm)."""
         order_form = Form(cls.env["sale.order"])
         order_form.partner_id = cls.partner
         with order_form.order_line.new() as line_form:
             line_form.product_id = product
+            if uom:
+                line_form.product_uom = uom
             line_form.product_uom_qty = qty
             if price is not None:
                 line_form.price_unit = price
@@ -420,3 +423,40 @@ class TestSaleReportDelivered(TestSaleReportDeliveredBase):
         return_item = [r for r in items if r["picking_id"][0] == return_picking.id][0]
         self.assertAlmostEqual(abs(delivery_item["product_uom_qty"]), 2)
         self.assertAlmostEqual(abs(return_item["product_uom_qty"]), 1)
+
+    def _test_sale_report_delivered_sale_uom(self, is_storable):
+        """Sold in dozens, delivered in units (core moves use the product UoM)."""
+        self.env.user.groups_id |= self.env.ref("uom.group_uom")
+        product = self._create_product(
+            "Test dozen product",
+            "consu",
+            list_price=5.25,
+            standard_price=3,
+            stock_qty=12 if is_storable else 0,
+        )
+        product.write({"is_storable": is_storable, "weight": 1.5, "volume": 0.5})
+        order = self._create_order(
+            product, qty=1, uom=self.env.ref("uom.product_uom_dozen"), confirm=True
+        )
+        self.assertAlmostEqual(order.order_line.price_unit, 63)
+        move = order.picking_ids.move_ids
+        self.assertEqual(move.product_uom, product.uom_id)
+        self._validate_pickings(order.picking_ids, 12)
+        self.env.invalidate_all()
+        item = self.env["sale.report.delivered"].search(
+            [("product_id", "=", product.id), ("order_id", "=", order.id)]
+        )
+        self.assertEqual(len(item), 1)
+        self.assertEqual(item.product_uom, product.uom_id)
+        self.assertAlmostEqual(item.product_uom_qty, 12)
+        self.assertAlmostEqual(item.weight, 18)
+        self.assertAlmostEqual(item.volume, 6)
+        self.assertAlmostEqual(item.price_subtotal, 63)
+        self.assertAlmostEqual(item.amount_cost, 36)
+        self.assertAlmostEqual(item.margin, 27)
+
+    def test_sale_report_delivered_sale_uom_storable(self):
+        self._test_sale_report_delivered_sale_uom(is_storable=True)
+
+    def test_sale_report_delivered_sale_uom_consumable(self):
+        self._test_sale_report_delivered_sale_uom(is_storable=False)
