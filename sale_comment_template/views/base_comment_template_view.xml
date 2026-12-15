@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="action_sale_order_comment_template" model="ir.actions.act_window">
+        <field name="name">Sale Orders Comments</field>
+        <field name="type">ir.actions.act_window</field>
+        <field name="res_model">base.comment.template</field>
+        <field name="view_mode">list,form</field>
+        <!--
+            Not filtered on model_ids: in 20.0 the ORM resolves a text value on
+            that many2many with a subquery on ir.model run as the current user,
+            which raises an AccessError for sales managers. Substring match.
+        -->
+        <field name="domain">[("models", "ilike", "sale.order")]</field>
+        <field name="context" eval="{'default_models': 'sale.order'}" />
+    </record>
+    <menuitem
+        id="menu_base_comment_template_sale"
+        name="Document Comments"
+        action="sale_comment_template.action_sale_order_comment_template"
+        parent="sale.menu_sale_config"
+    />
+</odoo>
