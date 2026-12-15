@@ -3,7 +3,9 @@
 # Copyright 2021 Tecnativa - Víctor Martínez
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+from odoo import Command
 from odoo.tests import Form, TransactionCase
+from odoo.tools.safe_eval import safe_eval
 
 
 class TestAccountInvoiceReport(TransactionCase):
@@ -90,3 +92,55 @@ class TestAccountInvoiceReport(TransactionCase):
         self.assertTrue(
             self.sale_before_comment in self.sale_order.comment_template_ids
         )
+
+    def test_menu_comment_template(self):
+        menu = self.env.ref("sale_comment_template.menu_base_comment_template_sale")
+        action = menu.action
+        self.assertEqual(
+            action,
+            self.env.ref("sale_comment_template.action_sale_order_comment_template"),
+        )
+        user = self.env["res.users"].create(
+            {
+                "name": "Sale Comment Manager",
+                "login": "sale_comment_manager",
+                "company_id": self.company.id,
+                "company_ids": [Command.set(self.company.ids)],
+                "group_ids": [
+                    Command.set(self.env.ref("sales_team.group_sale_manager").ids)
+                ],
+            }
+        )
+        self.assertIn(
+            menu.id, self.env["ir.ui.menu"].with_user(user)._visible_menu_ids()
+        )
+        model = (
+            self.env[action.res_model]
+            .with_user(user)
+            .with_context(**safe_eval(action.context or "{}"))
+        )
+        views = model.get_views(action.views + [(False, "search")])
+        self.assertEqual(set(views["views"]), {"list", "form", "search"})
+        records = model.search(safe_eval(action.domain or "[]"))
+        self.assertIn(self.sale_before_comment, records)
+        self.assertIn(self.sale_after_comment, records)
+        self.assertNotIn(self.move_before_comment, records)
+        self.assertEqual(model.new({}).models, "sale.order")
+        salesman = self.env["res.users"].create(
+            {
+                "name": "Sale Comment User",
+                "login": "sale_comment_user",
+                "company_id": self.company.id,
+                "company_ids": [Command.set(self.company.ids)],
+                "group_ids": [
+                    Command.set(self.env.ref("sales_team.group_sale_salesman").ids)
+                ],
+            }
+        )
+        records = (
+            self.env[action.res_model]
+            .with_user(salesman)
+            .search(safe_eval(action.domain or "[]"))
+        )
+        self.assertIn(self.sale_before_comment, records)
+        records.read(["name", "text"])

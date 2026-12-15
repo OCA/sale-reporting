@@ -7,4 +7,4 @@ from odoo import models
 
 class SaleOrder(models.Model):
     _name = "sale.order"
-    _inherit = ["sale.order", "comment.template"]
+    _inherit = ["sale.order", "comment.template"]  # noqa: RUF012
