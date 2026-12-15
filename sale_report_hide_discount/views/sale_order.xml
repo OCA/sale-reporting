@@ -6,9 +6,9 @@
         <field name="model">sale.order</field>
         <field name="inherit_id" ref="sale.view_order_form" />
         <field name="arch" type="xml">
-            <field name="client_order_ref" position="after">
+            <xpath expr="//group[@name='sales_person']/field[@name='team_id']" position="after">
                 <field name="show_discount" groups="sale.group_discount_per_so_line" />
-            </field>
+            </xpath>
         </field>
     </record>
 </odoo>
