@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <template
+        id="report_saleorder_document"
+        inherit_id="sale.report_saleorder_document"
+    >
+        <xpath expr="//th[@name='th_description']" position="before">
+            <th class="text-start">Pos</th>
+        </xpath>
+        <xpath expr="//td[@name='td_product_name']" position="before">
+            <td>
+                <span t-field="line.position_formatted" />
+            </td>
+        </xpath>
+        <xpath expr="//td[@name='td_combo_name']" position="before">
+            <td name="td_combo_position">
+                <span t-field="line.position_formatted" />
+            </td>
+        </xpath>
+        <xpath expr="//td[@name='td_section_group_name']" position="before">
+            <td name="td_section_group_position" />
+        </xpath>
+        <!-- The section name also spans the position column -->
+        <xpath expr="//td[@name='td_section_name']" position="attributes">
+            <attribute name="t-att-colspan">section_name_colspan + 1</attribute>
+        </xpath>
+    </template>
+</odoo>
