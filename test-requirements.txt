@@ -1,0 +1,2 @@
+odoo-addon-base_comment_template @ git+https://github.com/OCA/reporting-engine.git@refs/pull/1219/head#subdirectory=base_comment_template
+odoo-addon-account_comment_template @ git+https://github.com/OCA/account-invoice-reporting.git@refs/pull/464/head#subdirectory=account_comment_template
