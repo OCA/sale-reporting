@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Copyright 2026 Akretion (https://www.akretion.com)
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <template
+        id="report_saleorder_document"
+        inherit_id="sale.report_saleorder_document"
+    >
+        <xpath expr="//t[@t-set='display_discount']" position="attributes">
+            <attribute name="t-value">
+                doc._show_discount_in_report() and any(l.discount > 0 for l in lines_to_report)
+            </attribute>
+        </xpath>
+        <!-- discount hidden: discounted unit price, as for a surcharge -->
+        <xpath expr="//td[@name='td_product_priceunit']/span[1]" position="attributes">
+            <attribute name="t-if">
+                not collapse_prices
+                and (line.discount &lt; 0 or (line.discount > 0 and not doc._show_discount_in_report()))
+            </attribute>
+        </xpath>
+    </template>
+
+    <template
+        id="sale_order_portal_content"
+        inherit_id="sale.sale_order_portal_content"
+    >
+        <xpath expr="//t[@t-set='display_discount']" position="attributes">
+            <attribute name="t-value">
+                sale_order._show_discount_in_report()
+                and any(line.discount > 0 for line in lines_to_report)
+            </attribute>
+        </xpath>
+        <!-- discount hidden: only the discounted unit price, not the struck one -->
+        <xpath
+            expr="//td[@name='td_product_priceunit']//span[@t-field='line.price_unit']"
+            position="attributes"
+        >
+            <attribute name="t-if">
+                line.discount &gt;= 0 and (sale_order._show_discount_in_report() or not line.discount)
+            </attribute>
+        </xpath>
+    </template>
+</odoo>
